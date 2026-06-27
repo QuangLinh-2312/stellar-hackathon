@@ -13,13 +13,22 @@ export const STELLAR_CONFIG = {
     process.env.NEXT_PUBLIC_CONTRACT_ID ??
     "CAFGQHDUN42MJGPJU5SNXED5KAQKI3ISOHR7ZQXULIXVBJ3FYR6CIVEP",
 
-  // Testnet USDC-like token (use Testnet USDC or deploy own)
+  // Native XLM (SAC) on Testnet — no trustline required
   TOKEN_ADDRESS:
     process.env.NEXT_PUBLIC_TOKEN_ADDRESS ??
-    "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
 
   // Stellar Explorer
   EXPLORER_URL: "https://stellar.expert/explorer/testnet",
+
+  // Admin address (from deployment)
+  ADMIN_ADDRESS:
+    process.env.NEXT_PUBLIC_ADMIN_ADDRESS ??
+    "GASOYDH5B6ISMGEYRK5JNAC2WTADMTPP544SMP2XWHNHEKZGMW223KYV",
+
+  // Set to true after redeploying contract with car_id support
+  CONTRACT_HAS_CAR_ID:
+    process.env.NEXT_PUBLIC_CONTRACT_HAS_CAR_ID === "true",
 };
 
 export const RENTAL_STATUS_LABELS: Record<number, string> = {

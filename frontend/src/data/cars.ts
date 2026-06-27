@@ -6,12 +6,21 @@ export interface Car {
   seats: number;
   transmission: "Automatic" | "Manual";
   fuelType: "Gasoline" | "Electric" | "Hybrid";
-  depositUsdc: number;
+  depositXlm: number;
   dailyRate: number;
   ownerAddress: string;
   status: "available" | "rented" | "maintenance";
   location: string;
 }
+
+/** Admin / owner demo wallet — dùng Freighter với key này để test Owner Dashboard */
+export const DEMO_OWNER_ADDRESS =
+  "GASOYDH5B6ISMGEYRK5JNAC2WTADMTPP544SMP2XWHNHEKZGMW223KYV";
+
+const OWNER_B =
+  "GBFNQ4FVCKRSVEH4QLLBTRLMSOUIY23SZRVDBRXG4AXO4XSCQDQZMHMD";
+const OWNER_C =
+  "GAFJZKIUBZLRQRICK6UFFBXH52TN6MBSLZZDLM24CPGZAEHOAOLMMWNO";
 
 export const mockCars: Car[] = [
   {
@@ -22,9 +31,9 @@ export const mockCars: Car[] = [
     seats: 5,
     transmission: "Automatic",
     fuelType: "Hybrid",
-    depositUsdc: 100,
+    depositXlm: 5,
     dailyRate: 45,
-    ownerAddress: "GAXK3JR4MQUFWL7YMBQXJD7VFZQXMTLKQ4X6PZFWMQFXL2YF2Q7",
+    ownerAddress: DEMO_OWNER_ADDRESS,
     status: "available",
     location: "Hà Nội",
   },
@@ -36,9 +45,9 @@ export const mockCars: Car[] = [
     seats: 5,
     transmission: "Automatic",
     fuelType: "Gasoline",
-    depositUsdc: 80,
+    depositXlm: 4,
     dailyRate: 38,
-    ownerAddress: "GBXR4JKLMNOP6ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890ABCDE",
+    ownerAddress: DEMO_OWNER_ADDRESS,
     status: "available",
     location: "TP. Hồ Chí Minh",
   },
@@ -50,9 +59,9 @@ export const mockCars: Car[] = [
     seats: 7,
     transmission: "Automatic",
     fuelType: "Electric",
-    depositUsdc: 120,
+    depositXlm: 6,
     dailyRate: 55,
-    ownerAddress: "GCDE4REQUFWL7YMBQXJD7FG6QXMTLKQ7V9PZFWMQFXL2YF2Q7AB",
+    ownerAddress: OWNER_B,
     status: "rented",
     location: "Đà Nẵng",
   },
@@ -64,9 +73,9 @@ export const mockCars: Car[] = [
     seats: 5,
     transmission: "Automatic",
     fuelType: "Gasoline",
-    depositUsdc: 90,
+    depositXlm: 5,
     dailyRate: 42,
-    ownerAddress: "GAXK3JR4MQUFWL7YMBQXJD7VFZQXMTLKQ4X6PZFWMQFXL2YF2Q7",
+    ownerAddress: DEMO_OWNER_ADDRESS,
     status: "available",
     location: "Hà Nội",
   },
@@ -78,9 +87,9 @@ export const mockCars: Car[] = [
     seats: 5,
     transmission: "Automatic",
     fuelType: "Gasoline",
-    depositUsdc: 75,
+    depositXlm: 4,
     dailyRate: 35,
-    ownerAddress: "GFGH5TREWL7YNBQXJD7VFZQXMTLKQ4X6PZFWMQFXL2YF2Q7KLMN",
+    ownerAddress: DEMO_OWNER_ADDRESS,
     status: "available",
     location: "Cần Thơ",
   },
@@ -92,9 +101,9 @@ export const mockCars: Car[] = [
     seats: 5,
     transmission: "Automatic",
     fuelType: "Gasoline",
-    depositUsdc: 70,
+    depositXlm: 3,
     dailyRate: 32,
-    ownerAddress: "GBXR4JKLMNOP6ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890ABCDE",
+    ownerAddress: OWNER_C,
     status: "maintenance",
     location: "Hải Phòng",
   },
@@ -106,8 +115,8 @@ export interface MockRental {
   carName: string;
   renter: string;
   owner: string;
-  depositUsdc: number;
-  damageUsdc: number;
+  depositXlm: number;
+  damageXlm: number;
   status:
     | "Active"
     | "Completed"
@@ -124,10 +133,10 @@ export const mockRentals: MockRental[] = [
     id: 1,
     carId: 3,
     carName: "VinFast VF8",
-    renter: "GRENTER1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-    owner: "GCDE4REQUFWL7YMBQXJD7FG6QXMTLKQ7V9PZFWMQFXL2YF2Q7AB",
-    depositUsdc: 120,
-    damageUsdc: 0,
+    renter: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+    owner: OWNER_B,
+    depositXlm: 6,
+    damageXlm: 0,
     status: "Active",
     createdAt: "2026-06-20",
     txHash: "abc123",
@@ -136,10 +145,10 @@ export const mockRentals: MockRental[] = [
     id: 2,
     carId: 1,
     carName: "Toyota Camry",
-    renter: "GRENTER2BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
-    owner: "GAXK3JR4MQUFWL7YMBQXJD7VFZQXMTLKQ4X6PZFWMQFXL2YF2Q7",
-    depositUsdc: 100,
-    damageUsdc: 25,
+    renter: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+    owner: DEMO_OWNER_ADDRESS,
+    depositXlm: 5,
+    damageXlm: 1,
     status: "DamageClaimed",
     createdAt: "2026-06-18",
   },

@@ -8,12 +8,15 @@ import {
   useCallback,
   ReactNode,
 } from "react";
+import { STELLAR_CONFIG } from "@/config/stellar";
 
 interface WalletContextType {
   publicKey: string | null;
   isConnected: boolean;
   isConnecting: boolean;
+  isValidating: boolean;
   error: string | null;
+  isAdmin: boolean;
   connect: () => Promise<void>;
   disconnect: () => void;
   truncatedAddress: string | null;
@@ -23,7 +26,9 @@ const WalletContext = createContext<WalletContextType>({
   publicKey: null,
   isConnected: false,
   isConnecting: false,
+  isValidating: true,
   error: null,
+  isAdmin: false,
   connect: async () => {},
   disconnect: () => {},
   truncatedAddress: null,
@@ -32,12 +37,49 @@ const WalletContext = createContext<WalletContextType>({
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
+  const [isValidating, setIsValidating] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Restore session from localStorage
+  const disconnect = useCallback(() => {
+    setPublicKey(null);
+    localStorage.removeItem("stellar_wallet_key");
+  }, []);
+
+  // Restore and validate session with Freighter
   useEffect(() => {
-    const saved = localStorage.getItem("stellar_wallet_key");
-    if (saved) setPublicKey(saved);
+    async function validateSession() {
+      const saved = localStorage.getItem("stellar_wallet_key");
+      if (!saved) {
+        setIsValidating(false);
+        return;
+      }
+
+      try {
+        const freighter = await import("@stellar/freighter-api");
+        const connResult = await freighter.isConnected();
+
+        if (!connResult.isConnected) {
+          localStorage.removeItem("stellar_wallet_key");
+          setIsValidating(false);
+          return;
+        }
+
+        const keyResult = await freighter.getAddress();
+        if (keyResult.error || keyResult.address !== saved) {
+          localStorage.removeItem("stellar_wallet_key");
+          setIsValidating(false);
+          return;
+        }
+
+        setPublicKey(keyResult.address);
+      } catch {
+        localStorage.removeItem("stellar_wallet_key");
+      } finally {
+        setIsValidating(false);
+      }
+    }
+
+    validateSession();
   }, []);
 
   const connect = useCallback(async () => {
@@ -45,7 +87,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setError(null);
 
     try {
-      // Dynamic import — Freighter API only available in browser
       const freighter = await import("@stellar/freighter-api");
 
       const connResult = await freighter.isConnected();
@@ -56,7 +97,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // Request access
       await freighter.requestAccess();
 
       const keyResult = await freighter.getAddress();
@@ -75,14 +115,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const disconnect = useCallback(() => {
-    setPublicKey(null);
-    localStorage.removeItem("stellar_wallet_key");
-  }, []);
-
   const truncatedAddress = publicKey
     ? `${publicKey.slice(0, 4)}...${publicKey.slice(-4)}`
     : null;
+
+  const isAdmin = publicKey === STELLAR_CONFIG.ADMIN_ADDRESS;
 
   return (
     <WalletContext.Provider
@@ -90,7 +127,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         publicKey,
         isConnected: !!publicKey,
         isConnecting,
+        isValidating,
         error,
+        isAdmin,
         connect,
         disconnect,
         truncatedAddress,

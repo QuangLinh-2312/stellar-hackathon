@@ -38,12 +38,16 @@ impl EscrowContract {
         renter: Address,
         owner: Address,
         token: Address,
+        car_id: u64,
         deposit_amount: i128,
     ) -> u64 {
         renter.require_auth();
 
         if deposit_amount <= 0 {
             panic!("deposit must be positive");
+        }
+        if car_id == 0 {
+            panic!("car_id must be positive");
         }
 
         // Chuyển tiền cọc từ renter → contract
@@ -63,6 +67,7 @@ impl EscrowContract {
 
         let agreement = RentalAgreement {
             rental_id: next_id,
+            car_id,
             renter: renter.clone(),
             owner: owner.clone(),
             token,
@@ -77,7 +82,7 @@ impl EscrowContract {
 
         env.events().publish(
             (symbol_short!("created"), symbol_short!("rental")),
-            (next_id, renter, owner, deposit_amount),
+            (next_id, car_id, renter, owner, deposit_amount),
         );
 
         next_id

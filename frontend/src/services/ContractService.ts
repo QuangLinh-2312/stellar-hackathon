@@ -1,198 +1,256 @@
-import { 
-  rpc, 
-  Transaction, 
-  TransactionBuilder, 
-  xdr, 
-  Address, 
-  scValToNative, 
+import { STELLAR_CONFIG } from "@/config/stellar";
+import { parseSimulationError } from "@/lib/simulationError";
+import {
+  rpc,
+  TransactionBuilder,
+  Networks,
+  BASE_FEE,
   nativeToScVal,
+  Address,
+  scValToNative,
+  xdr,
   Account,
-  Operation
+  Operation,
 } from "@stellar/stellar-sdk";
-import { STELLAR_CONFIG } from "../config/stellar";
 
-export class ContractService {
-  private server: rpc.Server;
-  private networkPassphrase: string;
-  private contractId: string;
+const DUMMY_ACCOUNT =
+  "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
-  constructor() {
-    this.server = new rpc.Server(STELLAR_CONFIG.RPC_URL);
-    this.networkPassphrase = STELLAR_CONFIG.NETWORK_PASSPHRASE;
-    this.contractId = STELLAR_CONFIG.CONTRACT_ID;
+export type RentalStatus =
+  | "Active"
+  | "Completed"
+  | "DamageClaimed"
+  | "DamageAccepted"
+  | "Disputed"
+  | "Resolved";
+
+export interface RentalAgreement {
+  rental_id: number | bigint;
+  renter: string;
+  owner: string;
+  token: string;
+  deposit_amount: bigint | number;
+  damage_amount: bigint | number;
+  car_id?: number | bigint;
+  status: RentalStatus | Record<string, unknown> | string;
+}
+
+export interface TxResult {
+  hash: string;
+  returnValue?: unknown;
+}
+
+class StellarContractService {
+  private server = new rpc.Server(STELLAR_CONFIG.RPC_URL);
+  private passphrase = STELLAR_CONFIG.NETWORK_PASSPHRASE;
+
+  private async signAndSubmit(
+    xdrString: string,
+    sourcePublicKey: string
+  ): Promise<string> {
+    const { signTransaction } = await import("@stellar/freighter-api");
+
+    const result = await signTransaction(xdrString, {
+      networkPassphrase: this.passphrase,
+      address: sourcePublicKey,
+    });
+
+    if (result.error) throw new Error(result.error.message);
+
+    const submitResult = await this.server.sendTransaction(
+      TransactionBuilder.fromXDR(result.signedTxXdr, Networks.TESTNET)
+    );
+
+    if (submitResult.status === "ERROR") {
+      throw new Error(
+        `Transaction failed: ${JSON.stringify(submitResult.errorResult)}`
+      );
+    }
+
+    const hash = submitResult.hash;
+    let txPoll = await this.server.getTransaction(hash);
+    let attempts = 0;
+
+    while (txPoll.status === "NOT_FOUND" && attempts < 30) {
+      await new Promise((r) => setTimeout(r, 2000));
+      txPoll = await this.server.getTransaction(hash);
+      attempts++;
+    }
+
+    if (txPoll.status === "FAILED") {
+      throw new Error("Transaction failed on chain");
+    }
+
+    return hash;
   }
 
-  /**
-   * Fetches all rental agreements from the contract
-   */
-  async fetchAllRentals() {
+  private async simulateRead<T>(
+    functionName: string,
+    args: xdr.ScVal[] = []
+  ): Promise<T | null> {
     try {
-      // Simulate with a dummy account
-      const source = new Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0");
-      const tx = new TransactionBuilder(
-        source,
-        { fee: "100", networkPassphrase: this.networkPassphrase }
-      )
+      const source = new Account(DUMMY_ACCOUNT, "0");
+      const tx = new TransactionBuilder(source, {
+        fee: BASE_FEE,
+        networkPassphrase: this.passphrase,
+      })
+        .addOperation(
+          Operation.invokeContractFunction({
+            contract: STELLAR_CONFIG.CONTRACT_ID,
+            function: functionName,
+            args,
+          })
+        )
+        .setTimeout(30)
+        .build();
+
+      const sim = await this.server.simulateTransaction(tx);
+      if (!rpc.Api.isSimulationSuccess(sim) || !sim.result?.retval) return null;
+      return scValToNative(sim.result.retval) as T;
+    } catch {
+      return null;
+    }
+  }
+
+  private async invokeMutation(
+    sourcePublicKey: string,
+    functionName: string,
+    scValArgs: xdr.ScVal[]
+  ): Promise<TxResult> {
+    const account = await this.server.getAccount(sourcePublicKey);
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: this.passphrase,
+    })
       .addOperation(
         Operation.invokeContractFunction({
-          contract: this.contractId,
-          function: "get_all_rentals",
-          args: []
+          contract: STELLAR_CONFIG.CONTRACT_ID,
+          function: functionName,
+          args: scValArgs,
         })
       )
       .setTimeout(30)
       .build();
 
-      const response = await this.server.simulateTransaction(tx);
+    const sim = await this.server.simulateTransaction(tx);
 
-      if (rpc.Api.isSimulationSuccess(response) && response.result) {
-        return scValToNative(response.result.retval);
-      }
-      return [];
-    } catch (error) {
-      console.error("Error fetching rentals:", error);
-      return [];
+    if (!rpc.Api.isSimulationSuccess(sim)) {
+      const err =
+        "error" in sim && sim.error ? String(sim.error) : "Unknown simulation error";
+      throw new Error(parseSimulationError(err));
     }
+
+    const returnValue = sim.result?.retval
+      ? scValToNative(sim.result.retval)
+      : undefined;
+
+    const assembled = rpc.assembleTransaction(tx, sim);
+    const hash = await this.signAndSubmit(
+      assembled.build().toXDR(),
+      sourcePublicKey
+    );
+
+    return { hash, returnValue };
   }
 
-  /**
-   * Renter locks funds to create a new rental
-   */
-  async createRental(renter: string, owner: string, token: string, amount: number) {
-    const account = await this.server.getAccount(renter);
-    const tx = new TransactionBuilder(
-      account,
-      { fee: "1000", networkPassphrase: this.networkPassphrase }
-    )
-    .addOperation(
-      Operation.invokeContractFunction({
-        contract: this.contractId,
-        function: "create_rental",
-        args: [
-          Address.fromString(renter).toScVal(),
-          Address.fromString(owner).toScVal(),
-          Address.fromString(token).toScVal(),
-          nativeToScVal(amount, { type: "i128" }),
+  async fetchAllRentals(): Promise<RentalAgreement[]> {
+    const result = await this.simulateRead<RentalAgreement[]>("get_all_rentals");
+    return result ?? [];
+  }
+
+  async getRental(rentalId: number): Promise<RentalAgreement | null> {
+    return this.simulateRead<RentalAgreement>("get_rental", [
+      nativeToScVal(rentalId, { type: "u64" }),
+    ]);
+  }
+
+  async getRentalCount(): Promise<number> {
+    const count = await this.simulateRead<number>("get_rental_count");
+    return count ?? 0;
+  }
+
+  async getAdmin(): Promise<string | null> {
+    return this.simulateRead<string>("get_admin");
+  }
+
+  async createRental(
+    renterPublicKey: string,
+    ownerPublicKey: string,
+    carId: number,
+    depositAmount: bigint
+  ): Promise<TxResult> {
+    const baseArgs = [
+      new Address(renterPublicKey).toScVal(),
+      new Address(ownerPublicKey).toScVal(),
+      new Address(STELLAR_CONFIG.TOKEN_ADDRESS).toScVal(),
+    ];
+
+    const args = STELLAR_CONFIG.CONTRACT_HAS_CAR_ID
+      ? [
+          ...baseArgs,
+          nativeToScVal(carId, { type: "u64" }),
+          nativeToScVal(depositAmount, { type: "i128" }),
         ]
-      })
-    )
-    .setTimeout(30)
-    .build();
+      : [...baseArgs, nativeToScVal(depositAmount, { type: "i128" })];
 
-    return this.signAndSubmit(tx);
+    return this.invokeMutation(renterPublicKey, "create_rental", args);
   }
 
-  /**
-   * Owner confirms car return and releases funds
-   */
-  async completeRental(owner: string, rentalId: number) {
-    const account = await this.server.getAccount(owner);
-    const tx = new TransactionBuilder(
-      account,
-      { fee: "1000", networkPassphrase: this.networkPassphrase }
-    )
-    .addOperation(
-      Operation.invokeContractFunction({
-        contract: this.contractId,
-        function: "complete_rental",
-        args: [
-          Address.fromString(owner).toScVal(),
-          nativeToScVal(rentalId, { type: "u64" }),
-        ]
-      })
-    )
-    .setTimeout(30)
-    .build();
-
-    return this.signAndSubmit(tx);
+  async completeRental(
+    ownerPublicKey: string,
+    rentalId: number
+  ): Promise<TxResult> {
+    return this.invokeMutation(ownerPublicKey, "complete_rental", [
+      new Address(ownerPublicKey).toScVal(),
+      nativeToScVal(rentalId, { type: "u64" }),
+    ]);
   }
 
-  /**
-   * Owner claims part of the deposit for damages
-   */
-  async claimDamage(owner: string, rentalId: number, amount: number) {
-    const account = await this.server.getAccount(owner);
-    const tx = new TransactionBuilder(
-      account,
-      { fee: "1000", networkPassphrase: this.networkPassphrase }
-    )
-    .addOperation(
-      Operation.invokeContractFunction({
-        contract: this.contractId,
-        function: "claim_damage",
-        args: [
-          Address.fromString(owner).toScVal(),
-          nativeToScVal(rentalId, { type: "u64" }),
-          nativeToScVal(amount, { type: "i128" }),
-        ]
-      })
-    )
-    .setTimeout(30)
-    .build();
-
-    return this.signAndSubmit(tx);
+  async claimDamage(
+    ownerPublicKey: string,
+    rentalId: number,
+    damageAmount: bigint
+  ): Promise<TxResult> {
+    return this.invokeMutation(ownerPublicKey, "claim_damage", [
+      new Address(ownerPublicKey).toScVal(),
+      nativeToScVal(rentalId, { type: "u64" }),
+      nativeToScVal(damageAmount, { type: "i128" }),
+    ]);
   }
 
-  /**
-   * Renter accepts the damage claim
-   */
-  async acceptDamage(renter: string, rentalId: number) {
-    const account = await this.server.getAccount(renter);
-    const tx = new TransactionBuilder(
-      account,
-      { fee: "1000", networkPassphrase: this.networkPassphrase }
-    )
-    .addOperation(
-      Operation.invokeContractFunction({
-        contract: this.contractId,
-        function: "accept_damage",
-        args: [
-          Address.fromString(renter).toScVal(),
-          nativeToScVal(rentalId, { type: "u64" }),
-        ]
-      })
-    )
-    .setTimeout(30)
-    .build();
-
-    return this.signAndSubmit(tx);
+  async acceptDamage(
+    renterPublicKey: string,
+    rentalId: number
+  ): Promise<TxResult> {
+    return this.invokeMutation(renterPublicKey, "accept_damage", [
+      new Address(renterPublicKey).toScVal(),
+      nativeToScVal(rentalId, { type: "u64" }),
+    ]);
   }
 
-  /**
-   * Signs and submits a transaction using Freighter
-   */
-  private async signAndSubmit(tx: Transaction) {
-    const freighter = await import("@stellar/freighter-api");
-    
-    // signTransaction expects XDR string and returns XDR string
-    const result = await freighter.signTransaction(tx.toXDR(), {
-      networkPassphrase: this.networkPassphrase,
-    });
-    
-    // result can be a string or an object with signedTxXdr
-    const signedTxXdr = typeof result === 'string' ? result : (result as any).signedTxXdr;
-
-    const res = await this.server.sendTransaction(new Transaction(signedTxXdr, this.networkPassphrase));
-    
-    if (res.status === "PENDING") {
-      return this.pollTransaction(res.hash);
-    }
-    throw new Error(`Transaction failed: ${JSON.stringify(res)}`);
+  async raiseDispute(
+    renterPublicKey: string,
+    rentalId: number
+  ): Promise<TxResult> {
+    return this.invokeMutation(renterPublicKey, "raise_dispute", [
+      new Address(renterPublicKey).toScVal(),
+      nativeToScVal(rentalId, { type: "u64" }),
+    ]);
   }
 
-  private async pollTransaction(hash: string): Promise<any> {
-    for (let i = 0; i < 15; i++) {
-      const res = await this.server.getTransaction(hash);
-      if (res.status === rpc.Api.GetTransactionStatus.SUCCESS) {
-        return res;
-      }
-      if (res.status === rpc.Api.GetTransactionStatus.FAILED) {
-        throw new Error("Transaction failed on-chain");
-      }
-      await new Promise(r => setTimeout(r, 2000));
-    }
-    throw new Error("Timeout waiting for transaction confirmation");
+  async resolveDispute(
+    adminPublicKey: string,
+    rentalId: number,
+    ownerAmount: bigint,
+    renterAmount: bigint
+  ): Promise<TxResult> {
+    return this.invokeMutation(adminPublicKey, "resolve_dispute", [
+      new Address(adminPublicKey).toScVal(),
+      nativeToScVal(rentalId, { type: "u64" }),
+      nativeToScVal(ownerAmount, { type: "i128" }),
+      nativeToScVal(renterAmount, { type: "i128" }),
+    ]);
   }
 }
 
-export const contractService = new ContractService();
+export const contractService = new StellarContractService();

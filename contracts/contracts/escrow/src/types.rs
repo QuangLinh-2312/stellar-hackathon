@@ -17,6 +17,7 @@ pub enum RentalStatus {
 #[derive(Clone)]
 pub struct RentalAgreement {
     pub rental_id: u64,
+    pub car_id: u64,            // ID xe từ danh sách (frontend mockCars)
     pub renter: Address,        // Địa chỉ ví khách thuê
     pub owner: Address,         // Địa chỉ ví chủ xe
     pub token: Address,         // Token dùng để đặt cọc (USDC)

@@ -85,6 +85,7 @@ fn test_create_rental() {
         &test.renter,
         &test.owner,
         &test.token.address,
+        &1,
         &deposit,
     );
 
@@ -97,6 +98,7 @@ fn test_create_rental() {
 
     let agreement = test.escrow.get_rental(&rental_id);
     assert_eq!(agreement.deposit_amount, deposit);
+    assert_eq!(agreement.car_id, 1);
     assert_eq!(agreement.damage_amount, 0);
     matches!(agreement.status, RentalStatus::Active);
 }
@@ -110,6 +112,7 @@ fn test_complete_rental_happy_path() {
         &test.renter,
         &test.owner,
         &test.token.address,
+        &1,
         &deposit,
     );
 
@@ -133,6 +136,7 @@ fn test_claim_and_accept_damage() {
         &test.renter,
         &test.owner,
         &test.token.address,
+        &1,
         &deposit,
     );
 
@@ -162,6 +166,7 @@ fn test_dispute_and_admin_resolve() {
         &test.renter,
         &test.owner,
         &test.token.address,
+        &1,
         &deposit,
     );
 
@@ -190,6 +195,7 @@ fn test_complete_already_completed_panics() {
         &test.renter,
         &test.owner,
         &test.token.address,
+        &1,
         &100,
     );
     test.escrow.complete_rental(&test.owner, &rental_id);
@@ -204,6 +210,7 @@ fn test_damage_exceeds_deposit_panics() {
         &test.renter,
         &test.owner,
         &test.token.address,
+        &1,
         &100,
     );
     test.escrow.claim_damage(&test.owner, &rental_id, &150); // 150 > 100 cọc
@@ -217,6 +224,7 @@ fn test_unauthorized_complete_panics() {
         &test.renter,
         &test.owner,
         &test.token.address,
+        &1,
         &100,
     );
     // Renter cố gọi complete_rental — phải panic
@@ -231,6 +239,7 @@ fn test_resolve_wrong_amounts_panics() {
         &test.renter,
         &test.owner,
         &test.token.address,
+        &1,
         &100,
     );
     test.escrow.claim_damage(&test.owner, &rental_id, &50);
