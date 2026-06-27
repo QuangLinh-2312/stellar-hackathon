@@ -73,7 +73,7 @@ stellar-hackathon/
 - [Rust](https://rustup.rs/) (đã cài `cargo`, `rustc`)
 - [Stellar CLI](https://developers.stellar.org/docs/tools/cli) v26+ (`stellar --version`)
 - Ví deploy trên testnet (identity trong Stellar CLI, VD: `deployer2`)
-- USDC testnet trong ví Freighter để thuê xe
+- XLM testnet trong ví Freighter để thuê xe (Friendbot)
 
 > **Windows:** Không cần cài `make`. Dùng `stellar contract build` hoặc script `build.ps1` (xem bên dưới).
 
@@ -217,19 +217,30 @@ npm run dev
 
 ---
 
-## 🔗 Deployment hiện tại (Testnet — contract cũ)
+## 🔗 Deployment hiện tại (Testnet)
 
 | Thông tin | Giá trị |
 |-----------|---------|
 | Network | Stellar Testnet |
-| Contract ID | `CAFGQHDUN42MJGPJU5SNXED5KAQKI3ISOHR7ZQXULIXVBJ3FYR6CIVEP` |
+| Contract ID | `CBK7MY6CPUQKB34TLDNDP53HAI5I6OMGVB643ZKAHBR2VWIK4HRH6ZEB` |
 | Admin | `GASOYDH5B6ISMGEYRK5JNAC2WTADMTPP544SMP2XWHNHEKZGMW223KYV` |
-| Token (native XLM) | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
+| Token (native XLM SAC) | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
 | RPC | `https://soroban-testnet.stellar.org:443` |
+| Explorer | [View contract](https://stellar.expert/explorer/testnet/contract/CBK7MY6CPUQKB34TLDNDP53HAI5I6OMGVB643ZKAHBR2VWIK4HRH6ZEB) |
 
-Contract cũ **không có `car_id` trên chain** — frontend vẫn map tên xe qua localStorage. Sau redeploy, bật `NEXT_PUBLIC_CONTRACT_HAS_CAR_ID=true`.
+Contract đã bật **`car_id`** (`NEXT_PUBLIC_CONTRACT_HAS_CAR_ID=true`).
 
 ---
+
+## 🏆 APAC Stellar Hackathon — Tài liệu nộp bài
+
+Deadline **15/7/2026** · [Nộp tại Rise In](https://www.risein.com/programs/apac-stellar-hackathon)
+
+| Tài liệu | Link |
+|----------|------|
+| Submission pack (form copy-paste) | [docs/HACKATHON_SUBMISSION.md](docs/HACKATHON_SUBMISSION.md) |
+| Pitch deck 7 slides | [docs/PITCH_DECK.md](docs/PITCH_DECK.md) |
+| Demo video script ~3 phút | [docs/DEMO_VIDEO_SCRIPT.md](docs/DEMO_VIDEO_SCRIPT.md) |
 
 ---
 
