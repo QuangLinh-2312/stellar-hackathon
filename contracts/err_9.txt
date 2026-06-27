@@ -1,0 +1,10 @@
+ℹ️  Uploading contract WASM…
+ℹ️  Skipping install because wasm already installed
+ℹ️  Deploying contract using wasm hash 3182e21e3a5b1e8ec87c3e487c9d23126fa0a9ce9ede057cf4a3ec3d977b677c
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: a28d463f3cb7644bec80a1d2fa40ba198423faa61fcc646af0e9074f2b5a0e14
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/a28d463f3cb7644bec80a1d2fa40ba198423faa61fcc646af0e9074f2b5a0e14
+🔗 https://lab.stellar.org/r/testnet/contract/CCZ7QFVCWU7QE656VB6VEEUWCTXBP6YMYC7PBOFLLW5Z25K6RQEKS6YN
+✅ Deployed!
